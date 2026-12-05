@@ -11,6 +11,16 @@ from shop.models import Product
 from shop.serializers import product_dict
 
 
+class IsStaffOrReadOnly(permissions.BasePermission):
+    """Leer (métodos seguros) es público; cualquier escritura exige un usuario autenticado con is_staff."""
+
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        user = request.user
+        return bool(user and user.is_authenticated and user.is_staff)
+
+
 def search_products(q):
     # Corrección (INYECCION): consulta con el ORM; `q` viaja como parámetro, nunca pegado al SQL.
     products = Product.objects.filter(is_active=True)
@@ -21,8 +31,9 @@ def search_products(q):
 
 
 class ProductListCreateView(APIView):
-    # El catálogo es público, así que se abre la vista.
-    permission_classes = [permissions.AllowAny]
+    # Corrección (PERMISO): el catálogo se LEE en público, pero solo el personal escribe.
+    # La regla vive en el permiso declarado, así cubre también cualquier método que se agregue después.
+    permission_classes = [IsStaffOrReadOnly]
 
     def get(self, request):
         return Response([product_dict(p) for p in search_products(request.query_params.get("q", ""))])

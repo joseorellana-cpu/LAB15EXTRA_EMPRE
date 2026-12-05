@@ -5,19 +5,19 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.db.models import Q
+
 from shop.models import Product
 from shop.serializers import product_dict
 
 
 def search_products(q):
+    # Corrección (INYECCION): consulta con el ORM; `q` viaja como parámetro, nunca pegado al SQL.
     products = Product.objects.filter(is_active=True)
-    if not q:
-        return products.order_by("id")
-    sql = (
-        "SELECT * FROM shop_product WHERE is_active = 1 "
-        f"AND (name LIKE '%{q}%' OR description LIKE '%{q}%') ORDER BY id"
-    )
-    return list(Product.objects.raw(sql))
+    q = (q or "").strip()
+    if q:
+        products = products.filter(Q(name__icontains=q) | Q(description__icontains=q))
+    return products.order_by("id")
 
 
 class ProductListCreateView(APIView):

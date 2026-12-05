@@ -56,5 +56,6 @@ class OrderDetailView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, pk):
-        order = get_object_or_404(Order.objects.prefetch_related("items"), pk=pk)
+        # Corrección (IDOR): se filtra por dueño; un pedido ajeno responde 404 como si no existiera.
+        order = get_object_or_404(Order.objects.prefetch_related("items"), pk=pk, owner=request.user)
         return Response(order_dict(order))
